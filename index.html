@@ -1,0 +1,1498 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VoltSplit Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="engine.js"></script>
+  <style>
+    :root {
+      --bg: #f6f8f4;
+      --panel: #ffffff;
+      --ink: #17201a;
+      --muted: #657166;
+      --line: #dfe6dc;
+      --green: #0f8a4b;
+      --green-dark: #096438;
+      --mint: #e8f6ed;
+      --amber: #e4a32f;
+      --amber-soft: #fff4d8;
+      --blue: #276fbf;
+      --blue-soft: #e8f1fb;
+      --shadow: 0 18px 50px rgba(29, 51, 35, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+    }
+
+    button, input { font: inherit; }
+
+    .app {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 28px 0 36px;
+    }
+
+    header {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 18px;
+      align-items: center;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .logo {
+      display: grid;
+      place-items: center;
+      width: 46px;
+      height: 46px;
+      flex: 0 0 46px;
+      border-radius: 8px;
+      color: #fff;
+      background: var(--green);
+      font-weight: 850;
+    }
+
+    h1, h2, h3, p { margin: 0; }
+
+    h1 {
+      font-size: clamp(1.65rem, 3vw, 2.35rem);
+      line-height: 1.04;
+      letter-spacing: 0;
+    }
+
+    h2 {
+      margin-top: 4px;
+      font-size: 1.18rem;
+      line-height: 1.2;
+      letter-spacing: 0;
+    }
+
+    .address {
+      margin-top: 5px;
+      color: var(--muted);
+      font-size: 0.98rem;
+    }
+
+    .badge, .status-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 34px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid #bddfc8;
+      color: var(--green-dark);
+      background: var(--mint);
+      font-weight: 760;
+      text-align: center;
+    }
+
+    .status-badge.warn {
+      color: #7a5206;
+      border-color: #f1d18a;
+      background: var(--amber-soft);
+    }
+
+    main {
+      display: grid;
+      gap: 18px;
+      margin-top: 22px;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(320px, 0.75fr);
+      gap: 18px;
+    }
+
+    .panel, .metric {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+    }
+
+    .panel { padding: 18px; }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 15px;
+    }
+
+    .eyebrow {
+      color: var(--green-dark);
+      font-size: 0.75rem;
+      font-weight: 820;
+      letter-spacing: 0;
+      text-transform: uppercase;
+    }
+
+    .run {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 42px;
+      padding: 0 16px;
+      border: 0;
+      border-radius: 8px;
+      color: #fff;
+      background: var(--green);
+      font-weight: 780;
+      cursor: pointer;
+    }
+
+    .run:hover { background: var(--green-dark); }
+    .run:disabled { opacity: 0.65; cursor: wait; }
+
+    .chart-wrap {
+      position: relative;
+      height: 390px;
+      min-height: 320px;
+    }
+
+    .chart-wrap.short { height: 320px; }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .metric {
+      min-height: 112px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .metric span {
+      color: var(--muted);
+      font-size: 0.82rem;
+      line-height: 1.25;
+    }
+
+    .metric strong {
+      margin-top: 10px;
+      font-size: clamp(1.12rem, 2vw, 1.6rem);
+      line-height: 1;
+      letter-spacing: 0;
+    }
+
+    .toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 4px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #f1f5ef;
+    }
+
+    .toggle button {
+      min-height: 40px;
+      border: 0;
+      border-radius: 7px;
+      color: var(--muted);
+      background: transparent;
+      font-weight: 780;
+      cursor: pointer;
+    }
+
+    .toggle button.active {
+      color: var(--green-dark);
+      background: #fff;
+      box-shadow: 0 8px 18px rgba(17, 60, 31, 0.09);
+    }
+
+    .ledger-list, .flow-list {
+      display: grid;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .ledger-item, .flow-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 12px;
+      align-items: center;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .ledger-item strong, .flow-row strong { color: var(--ink); }
+
+    .flow-row .bar {
+      grid-column: 1 / -1;
+      height: 8px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: #edf1eb;
+    }
+
+    .flow-row .fill {
+      height: 100%;
+      width: var(--w, 0%);
+      border-radius: inherit;
+      background: var(--green);
+    }
+
+    .ev-grid {
+      display: grid;
+      grid-template-columns: minmax(220px, 0.8fr) minmax(0, 1.2fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .reserve-track {
+      position: relative;
+      height: 16px;
+      margin-top: 14px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: #edf1eb;
+    }
+
+    .reserve-floor {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: var(--floor, 80%);
+      background: linear-gradient(90deg, rgba(15,138,75,0.18), rgba(15,138,75,0.5));
+    }
+
+    .reserve-marker {
+      position: absolute;
+      top: -4px;
+      bottom: -4px;
+      left: var(--floor, 80%);
+      width: 3px;
+      border-radius: 999px;
+      background: var(--green-dark);
+    }
+
+    .split-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      align-items: center;
+      padding: 13px 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .split-row:last-of-type { border-bottom: 0; }
+    .split-name { font-weight: 760; }
+    .split-value { font-weight: 850; font-size: 1.15rem; }
+
+    .finance-balance {
+      margin-top: 14px;
+    }
+
+    .finance-balance strong {
+      display: block;
+      margin-top: 6px;
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      line-height: 1;
+      letter-spacing: 0;
+    }
+
+    .progress-track {
+      height: 8px;
+      margin-top: 14px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: #edf1eb;
+    }
+
+    .progress-fill {
+      width: var(--paid, 0%);
+      height: 100%;
+      border-radius: inherit;
+      background: var(--green);
+    }
+
+    .payoff-counter {
+      margin-top: 16px;
+      padding: 13px 14px;
+      border-radius: 8px;
+      color: var(--green-dark);
+      background: var(--mint);
+      border: 1px solid #bddfc8;
+      font-size: 1.08rem;
+      font-weight: 850;
+      line-height: 1.3;
+    }
+
+    .scenario-table {
+      width: 100%;
+      margin-top: 14px;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+
+    .scenario-table th,
+    .scenario-table td {
+      padding: 11px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .scenario-table th {
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 820;
+      text-transform: uppercase;
+    }
+
+    .scenario-table td {
+      font-weight: 730;
+    }
+
+    .after-own {
+      border-color: #b7ddc4;
+      background: linear-gradient(180deg, #ffffff 0%, #f0f9f3 100%);
+    }
+
+    .after-headline {
+      margin-top: 10px;
+      max-width: 920px;
+      font-size: clamp(1.45rem, 3vw, 2.25rem);
+      line-height: 1.12;
+      font-weight: 880;
+      letter-spacing: 0;
+    }
+
+    .after-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+      gap: 18px;
+      margin-top: 18px;
+      align-items: start;
+    }
+
+    .lifetime-figure {
+      padding: 16px;
+      border: 1px solid #bddfc8;
+      border-radius: 8px;
+      background: #fff;
+    }
+
+    .lifetime-figure strong {
+      display: block;
+      margin-top: 6px;
+      color: var(--green-dark);
+      font-size: clamp(1.8rem, 4vw, 3rem);
+      line-height: 1;
+    }
+
+    .lever-list {
+      display: grid;
+      gap: 9px;
+      margin-top: 12px;
+    }
+
+    .lever-row {
+      width: 100%;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 12px;
+      align-items: center;
+      padding: 12px 13px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      color: var(--ink);
+      background: rgba(255, 255, 255, 0.72);
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .lever-row:hover {
+      border-color: #bddfc8;
+      background: #fff;
+    }
+
+    .lever-row span:last-child {
+      color: var(--green-dark);
+      font-weight: 850;
+      white-space: nowrap;
+    }
+
+    .slider {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 48px;
+      gap: 10px;
+      align-items: center;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--green);
+    }
+
+    .small {
+      color: var(--muted);
+      font-size: 0.84rem;
+      line-height: 1.45;
+    }
+
+    .caption {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.45;
+    }
+
+    .explain {
+      min-height: 112px;
+      margin-top: 12px;
+      color: #253027;
+      line-height: 1.55;
+      font-size: 1rem;
+    }
+
+    [hidden] { display: none !important; }
+
+    footer {
+      margin-top: 20px;
+      padding: 14px 0 0;
+      color: var(--muted);
+      font-size: 0.86rem;
+      line-height: 1.45;
+    }
+
+    @media (max-width: 980px) {
+      header, .two-col, .ev-grid, .after-grid { grid-template-columns: 1fr; }
+      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 620px) {
+      .app {
+        width: min(100% - 24px, 1180px);
+        padding-top: 18px;
+      }
+
+      .brand { align-items: flex-start; }
+      .toolbar { align-items: stretch; flex-direction: column; }
+      .run { width: 100%; }
+      .metrics { grid-template-columns: 1fr; }
+      .chart-wrap, .chart-wrap.short { height: 330px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="logo">VS</div>
+        <div>
+          <h1>VoltSplit</h1>
+          <p class="address" id="address">12 Banksia St, Melbourne VIC</p>
+        </div>
+      </div>
+      <div class="badge">$0 upfront · retailer kept · <span id="reserveBadge">20%</span> backup protected</div>
+    </header>
+
+    <main>
+      <section class="panel">
+        <div class="toolbar">
+          <div>
+            <p class="eyebrow">Optimised day</p>
+            <h2>Battery and EV state of charge against wholesale price</h2>
+          </div>
+          <button class="run" id="runBtn" type="button">Run optimisation</button>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="dayChart" aria-label="Dual state of charge and wholesale price chart"></canvas>
+        </div>
+      </section>
+
+      <section class="metrics" aria-live="polite">
+        <div class="metric"><span>Saved today</span><strong id="savedToday">$0.00</strong></div>
+        <div class="metric"><span>Curtailed solar rescued</span><strong id="rescuedSolar">0.0 kWh</strong></div>
+        <div class="metric"><span>CO₂ avoided</span><strong id="co2Avoided">0.0 kg</strong></div>
+        <div class="metric"><span>Backup reserve</span><strong id="reserveProtected">20% kept</strong></div>
+        <div class="metric"><span>Days to investor payback</span><strong id="paybackDays">0</strong></div>
+      </section>
+
+      <section class="panel" id="evPanel">
+        <div class="toolbar">
+          <div>
+            <p class="eyebrow">EV optimisation</p>
+            <h2>Your car is always ready</h2>
+          </div>
+          <div class="status-badge" id="evReadyBadge">EV at 0% by 07:30</div>
+        </div>
+        <div class="ev-grid">
+          <div>
+            <div class="ledger-list">
+              <div class="ledger-item"><span>EV charged today</span><strong id="evCharged">0.0 kWh</strong></div>
+              <div class="ledger-item"><span>EV discharged back</span><strong id="evDischarged">0.0 kWh</strong></div>
+              <div class="ledger-item"><span>Net EV energy</span><strong id="evNet">0.0 kWh</strong></div>
+            </div>
+            <div class="reserve-track" id="reserveTrack">
+              <div class="reserve-floor"></div>
+              <div class="reserve-marker"></div>
+            </div>
+            <p class="caption">Departure-protected reserve: <strong id="evReserveText">80%</strong></p>
+          </div>
+          <p class="caption" id="evReason">EV actions will appear after optimisation.</p>
+        </div>
+      </section>
+
+      <section id="energyStatsSection">
+        <div class="metrics">
+          <div class="metric"><span>Total consumed</span><strong id="totalConsumed">0.0 kWh</strong></div>
+          <div class="metric"><span>Total generated</span><strong id="totalGenerated">0.0 kWh</strong></div>
+          <div class="metric"><span>Self-consumption</span><strong id="selfConsumption">0.0%</strong></div>
+          <div class="metric"><span>Grid dependence</span><strong id="gridDependence">0.0%</strong></div>
+          <div class="metric"><span>Evening peak reduction</span><strong id="peakReduction">0.0%</strong></div>
+        </div>
+      </section>
+
+      <section class="two-col">
+        <div class="panel">
+          <p class="eyebrow">Energy flow</p>
+          <h2>Where your energy went today</h2>
+          <div class="flow-list" id="flowList"></div>
+        </div>
+        <div class="panel">
+          <p class="eyebrow">Asset model</p>
+          <h2>Funded flexibility</h2>
+          <div class="toggle" style="margin-top: 14px;" role="group" aria-label="Asset toggle">
+            <button type="button" id="batteryOnlyBtn">Battery only</button>
+            <button type="button" id="bothBtn" class="active">Battery + V2G</button>
+          </div>
+          <div class="ledger-list">
+            <div class="ledger-item"><span>Asset cost</span><strong id="assetCost">$12,000</strong></div>
+            <div class="ledger-item"><span>Retailer</span><strong id="retailer">Existing retailer</strong></div>
+            <div class="ledger-item"><span>Car ready by 07:30</span><strong id="evReady">Yes</strong></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="priceSection">
+        <p class="eyebrow">Buy, sell, variance</p>
+        <h2>Grid import/export prices across the day</h2>
+        <div class="chart-wrap short">
+          <canvas id="priceChart" aria-label="Buy and sell price chart"></canvas>
+        </div>
+        <div class="metrics" style="margin-top: 14px;">
+          <div class="metric"><span>Avg buy price</span><strong id="avgBuyPrice">0.0c</strong></div>
+          <div class="metric"><span>Avg sell price</span><strong id="avgSellPrice">0.0c</strong></div>
+          <div class="metric"><span>Captured spread</span><strong id="capturedSpread">0.0c</strong></div>
+          <div class="metric"><span>Today's price range</span><strong id="priceRange">0.0-0.0c</strong></div>
+          <div class="metric"><span>Volatility</span><strong id="volatility">0.0c</strong></div>
+        </div>
+        <p class="caption" id="priceCaption">Higher volatility = bigger arbitrage opportunity. VoltSplit buys low, sells high, and protects your backup.</p>
+      </section>
+
+      <section>
+        <div class="panel" id="revenuePanel" hidden>
+          <p class="eyebrow">Revenue split</p>
+          <h2>Illustrative value today</h2>
+          <div class="split-row">
+            <div class="split-name">Homeowner</div>
+            <div class="split-value" id="homeownerSplit">$0.00</div>
+            <label class="slider">
+              <input type="range" id="homeownerPct" min="10" max="45" value="27">
+              <span id="homeownerPctLabel">27%</span>
+            </label>
+          </div>
+          <div class="split-row">
+            <div class="split-name">Investor</div>
+            <div class="split-value" id="investorSplit">$0.00</div>
+            <label class="slider">
+              <input type="range" id="investorPct" min="35" max="75" value="53">
+              <span id="investorPctLabel">53%</span>
+            </label>
+          </div>
+          <div class="split-row">
+            <div class="split-name">VoltSplit</div>
+            <div class="split-value" id="voltsplitSplit">$0.00</div>
+            <label class="slider">
+              <input type="range" id="voltsplitPct" min="10" max="35" value="20">
+              <span id="voltsplitPctLabel">20%</span>
+            </label>
+          </div>
+          <p class="small">Sliders rebalance to 100% and recompute the day.</p>
+        </div>
+
+        <div class="panel" id="financingPanel">
+          <p class="eyebrow">Financing & ownership</p>
+          <h2>Amount remaining</h2>
+          <div class="finance-balance">
+            <span class="small">AMOUNT STILL OWING</span>
+            <strong id="amountOwing">$0</strong>
+            <div class="progress-track" aria-label="Principal paid progress" hidden>
+              <div class="progress-fill" id="principalProgress"></div>
+            </div>
+            <p class="caption" id="principalPaid" hidden>0% of principal paid</p>
+          </div>
+          <div class="split-row" hidden>
+            <div class="split-name" id="repaymentRateLabel">Repayment rate: 53% of daily revenue</div>
+            <div class="split-value" id="dailyRepayment">$0.00/day</div>
+            <label class="slider">
+              <input type="range" id="repaymentPct" min="0" max="100" step="1" value="50">
+              <span id="repaymentPctLabel">50%</span>
+            </label>
+          </div>
+          <label class="ledger-item" style="margin-top: 10px;" hidden>
+            <span>Use EV V2G earnings toward repayment</span>
+            <input type="checkbox" id="evContribution">
+          </label>
+          <div class="payoff-counter" id="payoffCountdown" hidden>Fully paid off in: 0 years 0 months</div>
+          <p class="caption" hidden>Higher repayment rate = faster ownership, smaller homeowner cash-back now.</p>
+          <div class="chart-wrap short" style="margin-top: 14px;" hidden>
+            <canvas id="financingChart" aria-label="Financing balance curve"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="scenarioPanel">
+        <p class="eyebrow">Scenarios</p>
+        <h2>Faster payoff vs more cash-back</h2>
+        <table class="scenario-table">
+          <thead>
+            <tr>
+              <th>Repayment</th>
+              <th>EV boost</th>
+              <th>Payoff</th>
+              <th>Total homeowner saving</th>
+            </tr>
+          </thead>
+          <tbody id="scenarioRows"></tbody>
+        </table>
+      </section>
+
+      <section class="panel">
+        <p class="eyebrow">What your system did today</p>
+        <h2>Plain-English explanation</h2>
+        <p class="explain" id="explanation">Preparing the first optimisation...</p>
+      </section>
+
+      <section class="panel after-own" id="afterOwnPanel" hidden>
+        <p class="eyebrow">After you own it</p>
+        <h2>Today, after repayment</h2>
+        <p class="after-headline" id="afterOwnHeadline">Once repaid, today's value is yours.</p>
+        <div class="after-grid">
+          <div class="lifetime-figure">
+            <span class="small">TODAY'S OWNER EARNINGS</span>
+            <strong id="lifetimeAfterPayoff">$0</strong>
+            <p class="caption" id="remainingLifeText">Based on this same day's consumption and dispatch.</p>
+          </div>
+          <div>
+            <p class="small">Same-day basis:</p>
+            <div class="lever-list" id="upliftLevers"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      Honesty rule: this demo runs on a realistic simulator with real APIs ready to drop in. It does not control live hardware, and dollar figures are illustrative single-day extrapolations.
+    </footer>
+  </div>
+
+  <script>
+    // Browser keys are visible to anyone viewing source. Hackathon-only, not production-safe.
+    const OPENAI_KEY = "";
+
+    const HOME = {
+      address: "12 Banksia St, Melbourne VIC",
+      retailer: "Existing retailer (kept)",
+      assetType: "both",
+      batteryKWh: 10,
+      evKWh: 60,
+      chargerKW: 7,
+      minReservePct: 20,
+      evRequiredPctBy: 80,
+      evDeadline: "07:30",
+      startSocPct: 30,
+      assetCost: 9000
+    };
+
+    const state = {
+      home: { ...HOME },
+      forecast: [],
+      actions: [],
+      ledger: null,
+      financing: null,
+      scenarios: null,
+      dayChart: null,
+      priceChart: null,
+      financingChart: null,
+      split: { homeowner: 27, investor: 53, voltsplit: 20 },
+      repaymentPct: 0.5,
+      runSeq: 0,
+      optimised: false,
+      adjusting: false
+    };
+
+    const VE = window.VoltSplitEngine || {};
+    const el = {};
+    [
+      "address", "reserveBadge", "runBtn", "savedToday", "rescuedSolar", "co2Avoided",
+      "reserveProtected", "paybackDays", "evPanel", "evReadyBadge", "evCharged",
+      "evDischarged", "evNet", "reserveTrack", "evReserveText", "evReason",
+      "energyStatsSection", "totalConsumed", "totalGenerated", "selfConsumption", "gridDependence",
+      "peakReduction", "flowList", "assetCost", "retailer", "evReady", "priceSection",
+      "avgBuyPrice", "avgSellPrice", "capturedSpread", "priceRange", "volatility",
+      "priceCaption", "revenuePanel", "homeownerSplit", "investorSplit", "voltsplitSplit",
+      "homeownerPct", "investorPct", "voltsplitPct", "homeownerPctLabel",
+      "investorPctLabel", "voltsplitPctLabel", "financingPanel", "amountOwing", "principalProgress",
+      "principalPaid", "repaymentRateLabel", "dailyRepayment", "repaymentPct",
+      "repaymentPctLabel", "evContribution", "payoffCountdown", "scenarioPanel", "scenarioRows",
+      "afterOwnPanel", "afterOwnHeadline", "lifetimeAfterPayoff", "remainingLifeText", "upliftLevers",
+      "explanation", "batteryOnlyBtn", "bothBtn"
+    ].forEach((id) => { el[id] = document.getElementById(id); });
+
+    function safe(value, fallback = 0) {
+      return Number.isFinite(Number(value)) ? Number(value) : fallback;
+    }
+
+    function money(value) {
+      return safe(value).toLocaleString("en-AU", {
+        style: "currency",
+        currency: "AUD",
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function num(value, digits = 1) {
+      return safe(value).toLocaleString("en-AU", {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits
+      });
+    }
+
+    function pct(value) {
+      return `${num(value, 1)}%`;
+    }
+
+    function kwh(value) {
+      return `${num(value, 1)} kWh`;
+    }
+
+    function cents(value) {
+      return `${num(value, 1)}c`;
+    }
+
+    function formatHour(hour) {
+      const h = Math.floor(safe(hour));
+      const m = safe(hour) % 1 ? "30" : "00";
+      return `${String(h).padStart(2, "0")}:${m}`;
+    }
+
+    function compactHours(hours) {
+      return hours.slice(0, 5).map(formatHour);
+    }
+
+    function paybackDays(ledger) {
+      if (!hasValue(ledger?.paybackYears) || safe(ledger?.paybackYears) <= 0) return 0;
+      return Math.max(1, Math.round(safe(ledger?.paybackYears) * 365));
+    }
+
+    function hasValue(value) {
+      return value !== undefined && value !== null && Number.isFinite(Number(value));
+    }
+
+    function standardDeviation(values) {
+      const clean = values.map((value) => safe(value)).filter((value) => Number.isFinite(value));
+      if (!clean.length) return 0;
+      const avg = clean.reduce((sum, value) => sum + value, 0) / clean.length;
+      return Math.sqrt(clean.reduce((sum, value) => sum + Math.pow(value - avg, 2), 0) / clean.length);
+    }
+
+    function formatDurationFallback(days) {
+      const totalMonths = Math.max(0, Math.round((safe(days) / 365) * 12));
+      const years = Math.floor(totalMonths / 12);
+      const months = totalMonths % 12;
+      return `${years} years ${months} months`;
+    }
+
+    function formatDuration(days) {
+      if (typeof VE.formatDuration === "function") return VE.formatDuration(days);
+      return formatDurationFallback(days);
+    }
+
+    function fallbackFinancing({ principal, dailyGrossValue, repaymentPct, intensity, evContribution, evDailyV2GRevenue }) {
+      // TODO: replace with backtested financing revenue and real repayment history.
+      const amountOwingNow = Math.max(0, safe(principal));
+      const rate = hasValue(intensity) ? safe(intensity) : safe(repaymentPct, 0.5);
+      const dailyRepayment = safe(dailyGrossValue) * Math.max(0, rate) + (evContribution ? safe(evDailyV2GRevenue) : 0);
+      const days = amountOwingNow / Math.max(dailyRepayment, 0.01);
+      const months = Math.max(1, Math.ceil(days / 30.4375));
+      const balanceCurve = Array.from({ length: Math.min(months + 1, 121) }, (_, month) => ({
+        month,
+        balance: Math.max(0, amountOwingNow - dailyRepayment * 30.4375 * month)
+      }));
+      return {
+        amountOwingNow,
+        balanceCurve,
+        payoff: {
+          formatted: formatDurationFallback(days),
+          years: days / 365,
+          days
+        },
+        breakEvenMonth: months,
+        totals: {
+          principal: amountOwingNow,
+          dailyRepayment,
+          totalHomeownerSaving: Math.max(0, safe(dailyGrossValue) * (1 - rate) * days)
+        }
+      };
+    }
+
+    function fallbackScenarios(params, rates = [0, 0.5, 1]) {
+      return rates.map((rate) => {
+        const financing = fallbackFinancing({ ...params, intensity: rate });
+        return {
+          intensity: rate,
+          repaymentPct: rate,
+          evContribution: !!params.evContribution,
+          payoffFormatted: financing.payoff.formatted,
+          totalHomeownerSaving: financing.totals.totalHomeownerSaving
+        };
+      });
+    }
+
+    function scaledLedger(ledger) {
+      const gross = safe(ledger?.grossValue);
+      const investor = gross * state.split.investor / 100;
+      return {
+        ...ledger,
+        homeownerSaving: +(gross * state.split.homeowner / 100).toFixed(2),
+        investorReturn: +investor.toFixed(2),
+        voltsplitMargin: +(gross * state.split.voltsplit / 100).toFixed(2),
+        paybackYears: gross > 0 ? +(state.home.assetCost / Math.max(investor * 365, 1)).toFixed(1) : 0
+      };
+    }
+
+    function baselineActions(forecast, home) {
+      return forecast.map((step) => ({
+        hour: step.hour,
+        kind: "hold",
+        kw: 0,
+        soc: safe(home.startSocPct),
+        asset: home.assetType === "v2gCharger" ? "ev" : "battery",
+        evSoc: home.assetType === "battery" ? 0 : safe(home.startSocPct),
+        reason: "before VoltSplit optimisation"
+      }));
+    }
+
+    function baselineLedger(forecast, home) {
+      const flows = {
+        solarToHome: 0,
+        solarToBattery: 0,
+        solarToGrid: 0,
+        batteryToHome: 0,
+        batteryToGrid: 0,
+        gridToHome: 0,
+        gridToBattery: 0
+      };
+      let totalConsumedKWh = 0;
+      let totalGeneratedKWh = 0;
+      const buyPrices = [];
+      const sellPrices = [];
+      const wholesalePrices = [];
+
+      forecast.forEach((step) => {
+        const loadKWh = safe(step.load) * 0.5;
+        const solarKWh = safe(step.solar) * 0.5;
+        const solarToHome = Math.min(loadKWh, solarKWh);
+        totalConsumedKWh += loadKWh;
+        totalGeneratedKWh += solarKWh;
+        flows.solarToHome += solarToHome;
+        flows.solarToGrid += Math.max(0, solarKWh - solarToHome);
+        flows.gridToHome += Math.max(0, loadKWh - solarToHome);
+        buyPrices.push(safe(step.buyPrice, step.price));
+        sellPrices.push(safe(step.sellPrice, step.price));
+        wholesalePrices.push(safe(step.price));
+      });
+
+      Object.keys(flows).forEach((key) => {
+        flows[key] = +flows[key].toFixed(2);
+      });
+      const avgBuyPrice = buyPrices.length ? buyPrices.reduce((sum, p) => sum + p, 0) / buyPrices.length : 0;
+      const avgSellPrice = sellPrices.length ? sellPrices.reduce((sum, p) => sum + p, 0) / sellPrices.length : 0;
+      return {
+        grossValue: 0,
+        homeownerSaving: 0,
+        investorReturn: 0,
+        voltsplitMargin: 0,
+        rescued: 0,
+        co2: +(flows.gridToHome * 0.7).toFixed(2),
+        paybackYears: 0,
+        totalConsumedKWh: +totalConsumedKWh.toFixed(2),
+        totalGeneratedKWh: +totalGeneratedKWh.toFixed(2),
+        selfConsumptionPct: totalGeneratedKWh ? +((flows.solarToHome / totalGeneratedKWh) * 100).toFixed(1) : 0,
+        gridDependencePct: totalConsumedKWh ? +((flows.gridToHome / totalConsumedKWh) * 100).toFixed(1) : 0,
+        peakReductionPct: 0,
+        flows,
+        avgBuyPrice: +avgBuyPrice.toFixed(1),
+        avgSellPrice: +avgSellPrice.toFixed(1),
+        capturedSpread: 0,
+        priceMin: +Math.min(...wholesalePrices).toFixed(1),
+        priceMax: +Math.max(...wholesalePrices).toFixed(1),
+        priceStdDev: +standardDeviation(wholesalePrices).toFixed(1),
+        evReadyPct: home.assetType === "battery" ? 0 : safe(home.startSocPct),
+        evReadyByDeadline: home.assetType === "battery"
+      };
+    }
+
+    function actionKWh(action) {
+      return safe(action.kw) * 0.5;
+    }
+
+    function evStats(actions) {
+      const evActions = actions.filter((action) => action.asset === "ev");
+      const charged = evActions
+        .filter((action) => action.kind === "charge")
+        .reduce((sum, action) => sum + actionKWh(action), 0);
+      const discharged = evActions
+        .filter((action) => action.kind === "discharge")
+        .reduce((sum, action) => sum + actionKWh(action), 0);
+      const dischargeHours = compactHours(evActions.filter((a) => a.kind === "discharge").map((a) => a.hour));
+      const chargeReasons = evActions.filter((a) => a.kind === "charge").map((a) => a.reason);
+      return { charged, discharged, net: charged - discharged, dischargeHours, chargeReasons };
+    }
+
+    function evDailyV2GRevenue(actions, forecast) {
+      return actions.reduce((sum, action, index) => {
+        if (action?.asset !== "ev" || action.kind !== "discharge") return sum;
+        const sellPrice = safe(forecast[index]?.sellPrice, forecast[index]?.price);
+        return sum + actionKWh(action) * sellPrice / 100;
+      }, 0);
+    }
+
+    function factsForExplanation(actions, forecast, ledger, home) {
+      const charged = actions.map((a, i) => ({ action: a, forecast: forecast[i] })).filter((x) => x.action.kind === "charge");
+      const discharged = actions.map((a, i) => ({ action: a, forecast: forecast[i] })).filter((x) => x.action.kind === "discharge");
+      const ev = evStats(actions);
+      return {
+        chargedHours: compactHours(charged.map((x) => x.action.hour)),
+        chargePrices: charged.map((x) => safe(x.forecast?.buyPrice, x.forecast?.price)),
+        dischargedHours: compactHours(discharged.map((x) => x.action.hour)),
+        dischargePrices: discharged.map((x) => safe(x.forecast?.sellPrice, x.forecast?.price)),
+        evDischargedKWh: ev.discharged,
+        evDischargeHours: ev.dischargeHours,
+        capturedSpread: safe(ledger.capturedSpread),
+        volatility: safe(ledger.priceStdDev),
+        saved: safe(ledger.homeownerSaving),
+        reserve: home.minReservePct,
+        evReadyPct: safe(ledger.evReadyPct),
+        evDeadline: home.evDeadline,
+        evReady: home.assetType === "battery" ? "not applicable" : !!ledger.evReadyByDeadline
+      };
+    }
+
+    async function explainDay(facts) {
+      const evLine = facts.evDischargedKWh > 0
+        ? ` The car sold ${facts.evDischargedKWh.toFixed(1)} kWh into the peak around ${facts.evDischargeHours.join(", ")} and was at ${facts.evReadyPct.toFixed(0)}% by ${facts.evDeadline}.`
+        : "";
+      const fallback = `Charged during cheap or negative-price hours (${facts.chargedHours.join(", ")}) and discharged into the evening peak (${facts.dischargedHours.join(", ")}), saving about $${facts.saved.toFixed(2)} today while keeping your ${facts.reserve}% backup reserve.${evLine} Captured spread was ${facts.capturedSpread.toFixed(1)}c/kWh on a ${facts.volatility.toFixed(1)}c volatility day.`;
+      if (!OPENAI_KEY) return fallback;
+
+      const body = {
+        model: "gpt-4o-mini",
+        messages: [
+          { role: "system", content: "You explain a home battery/EV schedule to a non-technical homeowner in 3 short sentences. Be concrete about price, timing, EV readiness, and captured spread. No jargon. Use the numbers given; do not invent any." },
+          { role: "user", content: JSON.stringify(facts) }
+        ]
+      };
+
+      try {
+        const r = await fetch("https://api.openai.com/v1/chat/completions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${OPENAI_KEY}` },
+          body: JSON.stringify(body)
+        });
+        const data = await r.json();
+        return data.choices[0].message.content;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function renderDayChart(forecast, actions, home) {
+      const labels = forecast.map((step) => formatHour(step.hour));
+      const battery = actions.map((action) => safe(action.soc));
+      const ev = actions.map((action) => safe(action.evSoc));
+      const prices = forecast.map((step) => safe(step.price));
+      const both = home.assetType === "both";
+      const evOnly = home.assetType === "v2gCharger";
+      const datasets = [];
+
+      if (!evOnly) {
+        datasets.push({
+          type: "line",
+          label: "Battery SoC %",
+          data: battery,
+          borderColor: "#0f8a4b",
+          backgroundColor: "rgba(15, 138, 75, 0.12)",
+          fill: true,
+          tension: 0.32,
+          pointRadius: 0,
+          yAxisID: "soc"
+        });
+      }
+
+      if (both || evOnly) {
+        datasets.push({
+          type: "line",
+          label: "EV SoC %",
+          data: ev,
+          borderColor: "#276fbf",
+          backgroundColor: "rgba(39, 111, 191, 0.08)",
+          fill: false,
+          tension: 0.32,
+          pointRadius: actions.map((action) => action.asset === "ev" && action.kind === "discharge" ? 6 : 0),
+          pointStyle: actions.map((action) => action.asset === "ev" && action.kind === "discharge" ? "triangle" : "circle"),
+          pointBackgroundColor: "#e4a32f",
+          pointBorderColor: "#7a5206",
+          yAxisID: "soc"
+        });
+      }
+
+      datasets.push({
+        type: "bar",
+        label: "Wholesale c/kWh",
+        data: prices,
+        backgroundColor: prices.map((p) => p < 0 ? "rgba(39, 111, 191, 0.34)" : p >= 35 ? "rgba(228, 163, 47, 0.6)" : "rgba(101, 113, 102, 0.24)"),
+        borderWidth: 0,
+        yAxisID: "price"
+      });
+
+      if (state.dayChart) state.dayChart.destroy();
+      state.dayChart = new Chart(document.getElementById("dayChart"), {
+        data: { labels, datasets },
+        options: {
+          maintainAspectRatio: false,
+          responsive: true,
+          interaction: { intersect: false, mode: "index" },
+          plugins: {
+            legend: { labels: { usePointStyle: true, boxWidth: 8, color: "#314036" } },
+            tooltip: {
+              callbacks: {
+                afterBody: (items) => {
+                  const action = actions[items[0].dataIndex] || {};
+                  return action.kind === "hold"
+                    ? "Action: hold"
+                    : `Action: ${action.asset || "asset"} ${action.kind || "hold"} - ${action.reason || "—"}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { maxTicksLimit: 8, color: "#657166" } },
+            soc: {
+              position: "left",
+              min: 0,
+              max: 100,
+              title: { display: true, text: "SoC %", color: "#657166" },
+              grid: { color: "rgba(101, 113, 102, 0.14)" },
+              ticks: { color: "#657166" }
+            },
+            price: {
+              position: "right",
+              title: { display: true, text: "c/kWh", color: "#657166" },
+              grid: { display: false },
+              ticks: { color: "#657166" }
+            }
+          }
+        }
+      });
+    }
+
+    function renderPriceChart(forecast) {
+      const labels = forecast.map((step) => formatHour(step.hour));
+      if (state.priceChart) state.priceChart.destroy();
+      state.priceChart = new Chart(document.getElementById("priceChart"), {
+        type: "line",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: "Buy price",
+              data: forecast.map((step) => safe(step.buyPrice, step.price)),
+              borderColor: "#0f8a4b",
+              backgroundColor: "rgba(15, 138, 75, 0.1)",
+              tension: 0.32,
+              pointRadius: 0
+            },
+            {
+              label: "Sell price",
+              data: forecast.map((step) => safe(step.sellPrice, step.price)),
+              borderColor: "#276fbf",
+              backgroundColor: "rgba(39, 111, 191, 0.1)",
+              tension: 0.32,
+              pointRadius: 0
+            }
+          ]
+        },
+        options: {
+          maintainAspectRatio: false,
+          responsive: true,
+          plugins: { legend: { labels: { usePointStyle: true, boxWidth: 8, color: "#314036" } } },
+          scales: {
+            x: { grid: { display: false }, ticks: { maxTicksLimit: 8, color: "#657166" } },
+            y: {
+              title: { display: true, text: "c/kWh", color: "#657166" },
+              grid: { color: "rgba(101, 113, 102, 0.14)" },
+              ticks: { color: "#657166" }
+            }
+          }
+        }
+      });
+    }
+
+    function renderFlowList(flows) {
+      const rows = [
+        ["Solar to home", "solarToHome"],
+        ["Solar to battery", "solarToBattery"],
+        ["Solar to grid", "solarToGrid"],
+        ["Battery to home", "batteryToHome"],
+        ["Battery/EV to grid", "batteryToGrid"],
+        ["Grid to home", "gridToHome"],
+        ["Grid to battery/EV", "gridToBattery"]
+      ];
+      const max = Math.max(1, ...rows.map(([, key]) => safe(flows?.[key])));
+      el.flowList.innerHTML = rows.map(([label, key]) => {
+        const value = safe(flows?.[key]);
+        const width = Math.max(3, value / max * 100);
+        return `<div class="flow-row"><span>${label}</span><strong>${kwh(value)}</strong><div class="bar"><div class="fill" style="--w: ${width}%"></div></div></div>`;
+      }).join("");
+    }
+
+    function renderEvPanel(actions, ledger, home) {
+      const hasEvFields = actions.some((action) => action && ("evSoc" in action || action.asset === "ev")) || hasValue(ledger?.evReadyPct);
+      const show = home.assetType !== "battery" && hasEvFields;
+      el.evPanel.hidden = !show;
+      if (!show) return;
+
+      const stats = evStats(actions);
+      const ready = !!ledger.evReadyByDeadline;
+      const readyPct = safe(ledger.evReadyPct);
+      el.evReadyBadge.classList.toggle("warn", !ready);
+      el.evReadyBadge.textContent = `${ready ? "✓" : "!"} EV at ${num(readyPct, 0)}% by ${home.evDeadline}`;
+      el.evCharged.textContent = kwh(stats.charged);
+      el.evDischarged.textContent = kwh(stats.discharged);
+      el.evNet.textContent = kwh(stats.net);
+      el.reserveTrack.style.setProperty("--floor", `${Math.min(100, Math.max(0, home.evRequiredPctBy))}%`);
+      el.evReserveText.textContent = `${home.evRequiredPctBy}%`;
+
+      const firstReason = stats.chargeReasons.find(Boolean) || "held charge for the commute";
+      const sold = stats.discharged > 0 ? `sold ${num(stats.discharged, 1)} kWh into the ${stats.dischargeHours.join(", ")} peak` : "kept the EV ready without V2G discharge";
+      el.evReason.textContent = `${firstReason}, ${sold}, back to ${num(readyPct, 0)}% by ${home.evDeadline}.`;
+    }
+
+    function renderMetrics(ledger, home) {
+      el.address.textContent = home.address;
+      el.reserveBadge.textContent = `${home.minReservePct}%`;
+      el.savedToday.textContent = money(ledger.homeownerSaving);
+      el.rescuedSolar.textContent = kwh(ledger.rescued);
+      el.co2Avoided.textContent = `${num(ledger.co2, 1)} kg`;
+      el.reserveProtected.textContent = `${home.minReservePct}% kept`;
+      el.paybackDays.textContent = paybackDays(ledger).toLocaleString("en-AU");
+      el.totalConsumed.textContent = kwh(ledger.totalConsumedKWh);
+      el.totalGenerated.textContent = kwh(ledger.totalGeneratedKWh);
+      el.selfConsumption.textContent = pct(ledger.selfConsumptionPct);
+      el.gridDependence.textContent = pct(ledger.gridDependencePct);
+      el.peakReduction.textContent = pct(ledger.peakReductionPct);
+      el.assetCost.textContent = money(home.assetCost).replace(".00", "");
+      el.retailer.textContent = home.retailer.replace(" (kept)", "");
+      el.evReady.textContent = home.assetType === "battery" ? "N/A" : (ledger.evReadyByDeadline ? "Yes" : "Check");
+      el.avgBuyPrice.textContent = cents(ledger.avgBuyPrice);
+      el.avgSellPrice.textContent = cents(ledger.avgSellPrice);
+      el.capturedSpread.textContent = cents(ledger.capturedSpread);
+      el.priceRange.textContent = `${cents(ledger.priceMin)}-${cents(ledger.priceMax)}`;
+      el.volatility.textContent = cents(ledger.priceStdDev);
+      el.priceCaption.textContent = `Higher volatility (${cents(ledger.priceStdDev)}) created a ${cents(ledger.capturedSpread)} captured spread. VoltSplit buys low, sells high, and protects your backup.`;
+      renderFlowList(ledger.flows || {});
+      renderSplit(ledger);
+    }
+
+    function renderSplit(ledger) {
+      el.homeownerSplit.textContent = money(ledger.homeownerSaving);
+      el.investorSplit.textContent = money(ledger.investorReturn);
+      el.voltsplitSplit.textContent = money(ledger.voltsplitMargin);
+      el.homeownerPct.value = state.split.homeowner;
+      el.investorPct.value = state.split.investor;
+      el.voltsplitPct.value = state.split.voltsplit;
+      el.homeownerPctLabel.textContent = `${state.split.homeowner}%`;
+      el.investorPctLabel.textContent = `${state.split.investor}%`;
+      el.voltsplitPctLabel.textContent = `${state.split.voltsplit}%`;
+    }
+
+    function renderFinancing(financing, ledger, home) {
+      const principal = Math.max(0, safe(home?.assetCost));
+      const amountOwing = safe(financing?.amountOwingNow, principal);
+      const dailyRepayment = safe(financing?.totals?.dailyRepayment, safe(ledger?.grossValue) * state.repaymentPct);
+      const paidPct = principal ? Math.max(0, Math.min(100, ((principal - amountOwing) / principal) * 100)) : 0;
+      const payoffText = financing?.payoff?.formatted || formatDuration(principal / Math.max(dailyRepayment, 0.01));
+
+      el.financingPanel.hidden = false;
+      el.amountOwing.textContent = money(amountOwing).replace(".00", "");
+      el.principalProgress.style.setProperty("--paid", `${paidPct}%`);
+      el.principalPaid.textContent = `${num(paidPct, 0)}% of principal paid`;
+      const shareOfRevenue = hasValue(financing?.repaymentShareOfRevenue)
+        ? safe(financing.repaymentShareOfRevenue) * 100
+        : state.repaymentPct * 100;
+      el.repaymentRateLabel.textContent = `Repayment rate: ${num(shareOfRevenue, 0)}% of daily revenue`;
+      el.dailyRepayment.textContent = `${money(dailyRepayment)}/day`;
+      el.repaymentPct.value = Math.round(state.repaymentPct * 100);
+      el.repaymentPctLabel.textContent = `${num(state.repaymentPct * 100, 0)}%`;
+      el.evContribution.checked = !!financing?.evBoost?.enabled;
+      el.payoffCountdown.textContent = `Fully paid off in: ${payoffText}`;
+      renderFinancingChart(financing?.balanceCurve || [], financing?.postPayoff);
+    }
+
+    function renderFinancingChart(balanceCurve, postPayoff) {
+      const points = Array.isArray(balanceCurve) ? balanceCurve : [];
+      const payoffMonth = safe(points[points.length - 1]?.month);
+      const remainingYears = safe(postPayoff?.remainingYears);
+      const yearlyEarning = safe(postPayoff?.annualEarning);
+      const earningPoints = hasValue(postPayoff?.annualEarning)
+        ? Array.from({ length: Math.min(8, Math.ceil(remainingYears)) }, (_, index) => ({
+          month: payoffMonth + (index + 1) * 12,
+          earning: yearlyEarning * (index + 1)
+        }))
+        : [];
+      const allPoints = [...points, ...earningPoints];
+      const labels = allPoints.map((point) => `M${safe(point.month)}`);
+      const balanceData = allPoints.map((point) => point.balance !== undefined ? safe(point.balance) : null);
+      const earningData = allPoints.map((point) => point.earning !== undefined ? safe(point.earning) : null);
+      if (state.financingChart) state.financingChart.destroy();
+      state.financingChart = new Chart(document.getElementById("financingChart"), {
+        type: "line",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: "Balance owing",
+              data: balanceData,
+              borderColor: "#8a9690",
+              backgroundColor: "rgba(101, 113, 102, 0.13)",
+              fill: true,
+              tension: 0.28,
+              pointRadius: 0
+            },
+            {
+              label: "Your earnings",
+              data: earningData,
+              borderColor: "#0f8a4b",
+              backgroundColor: "rgba(15, 138, 75, 0.16)",
+              fill: true,
+              tension: 0.28,
+              pointRadius: 0
+            }
+          ]
+        },
+        options: {
+          maintainAspectRatio: false,
+          responsive: true,
+          plugins: { legend: { labels: { usePointStyle: true, boxWidth: 8, color: "#314036" } } },
+          scales: {
+            x: { grid: { display: false }, ticks: { maxTicksLimit: 6, color: "#657166" } },
+            y: { grid: { color: "rgba(101, 113, 102, 0.14)" }, ticks: { color: "#657166" } }
+          }
+        }
+      });
+    }
+
+    function renderAfterOwnIt(financing, ledger) {
+      const postPayoff = financing?.postPayoff;
+      el.afterOwnPanel.hidden = !state.optimised || !postPayoff;
+      if (!state.optimised || !postPayoff) return;
+
+      const payoff = financing?.payoff?.formatted || "the payoff date";
+      const todayOwnerEarning = safe(ledger?.grossValue, postPayoff.dailyEarning);
+      el.afterOwnHeadline.textContent = `Once repaid in ${payoff}, today's system value is ~${money(todayOwnerEarning)} - it's now yours.`;
+      el.lifetimeAfterPayoff.textContent = money(todayOwnerEarning);
+      el.remainingLifeText.textContent = "Based on this same day's consumption, solar generation, and dispatch.";
+      const basisRows = [
+        ["Home consumed", kwh(ledger?.totalConsumedKWh)],
+        ["Solar generated", kwh(ledger?.totalGeneratedKWh)],
+        ["Captured spread", cents(ledger?.capturedSpread)]
+      ];
+      el.upliftLevers.innerHTML = basisRows.map(([label, value]) => `
+        <button class="lever-row" type="button">
+          <span>${label}</span>
+          <span>${value}</span>
+        </button>
+      `).join("");
+    }
+
+    function renderScenarios(scenarios) {
+      const rows = Array.isArray(scenarios) ? scenarios : [];
+      el.scenarioPanel.hidden = rows.length === 0;
+      if (!rows.length) {
+        el.scenarioRows.innerHTML = "";
+        return;
+      }
+      el.scenarioRows.innerHTML = rows.map((scenario) => {
+        const pctValue = safe(scenario.repaymentPct) <= 1
+          ? safe(scenario.repaymentPct) * 100
+          : safe(scenario.repaymentPct);
+        const payoff = scenario.payoffFormatted || scenario.payoff?.formatted || "—";
+        const saving = hasValue(scenario.totalHomeownerSaving)
+          ? money(scenario.totalHomeownerSaving)
+          : money(scenario.totals?.totalHomeownerSaving);
+        const boost = scenario.evContribution ? `On (${num(scenario.yearsSaved, 1)}y saved)` : "Off";
+        return `<tr><td>${num(pctValue, 0)}%</td><td>${boost}</td><td>${payoff}</td><td>${saving}</td></tr>`;
+      }).join("");
+    }
+
+    function recomputeFinancingAndScenarios() {
+      const params = {
+        principal: safe(state.home?.assetCost),
+        dailyGrossValue: safe(state.ledger?.grossValue),
+        intensity: state.repaymentPct,
+        evContribution: !!el.evContribution?.checked,
+        evDailyV2GRevenue: evDailyV2GRevenue(state.actions, state.forecast),
+        assetType: state.home?.assetType
+      };
+      state.financing = typeof VE.computeFinancing === "function"
+        ? VE.computeFinancing(params)
+        : fallbackFinancing(params);
+      state.scenarios = typeof VE.projectScenarios === "function"
+        ? VE.projectScenarios(params, [0, 0.5, 1])
+        : fallbackScenarios(params, [0, state.repaymentPct, 1]);
+    }
+
+    function renderAll() {
+      const ledger = state.ledger || {};
+      const forecast = Array.isArray(state.forecast) ? state.forecast : [];
+      const actions = Array.isArray(state.actions) ? state.actions : [];
+      renderDayChart(forecast, actions, state.home);
+      renderEvPanel(actions, ledger, state.home);
+      renderMetrics(ledger, state.home);
+
+      const hasBuySell = forecast.some((step) => hasValue(step?.buyPrice) || hasValue(step?.sellPrice));
+      el.priceSection.hidden = !hasBuySell && !hasValue(ledger.avgBuyPrice) && !hasValue(ledger.avgSellPrice);
+      if (!el.priceSection.hidden) renderPriceChart(forecast);
+
+      const hasEnergyStats = ["totalConsumedKWh", "totalGeneratedKWh", "selfConsumptionPct", "gridDependencePct", "peakReductionPct"]
+        .some((key) => hasValue(ledger?.[key]));
+      el.energyStatsSection.hidden = !hasEnergyStats;
+      el.revenuePanel.hidden = true;
+      renderFinancing(state.financing, ledger, state.home);
+      renderScenarios(state.scenarios);
+      renderAfterOwnIt(state.financing, ledger);
+    }
+
+    async function runAll() {
+      const seq = ++state.runSeq;
+      el.runBtn.disabled = true;
+      el.runBtn.textContent = "Running...";
+      el.explanation.textContent = "Optimising against today's simulated price, solar, battery, and EV forecast...";
+
+      state.forecast = state.forecast.length
+        ? state.forecast
+        : typeof VE.simulateDay === "function" ? VE.simulateDay() : [];
+      state.actions = typeof VE.optimise === "function" ? VE.optimise(state.forecast, state.home) : [];
+      state.ledger = scaledLedger(typeof VE.buildLedger === "function" ? VE.buildLedger(state.actions, state.forecast, state.home) : {});
+      state.optimised = true;
+      recomputeFinancingAndScenarios();
+      if (seq !== state.runSeq) return;
+      renderAll();
+      const explanation = await explainDay(factsForExplanation(state.actions, state.forecast, state.ledger, state.home));
+      if (seq !== state.runSeq) return;
+      el.explanation.textContent = explanation;
+
+      el.runBtn.disabled = false;
+      el.runBtn.textContent = "Run optimisation again";
+    }
+
+    function loadBaseline() {
+      const seq = ++state.runSeq;
+      state.optimised = false;
+      state.forecast = typeof VE.simulateDay === "function" ? VE.simulateDay() : [];
+      state.actions = baselineActions(state.forecast, state.home);
+      state.ledger = scaledLedger(baselineLedger(state.forecast, state.home));
+      recomputeFinancingAndScenarios();
+      if (seq !== state.runSeq) return;
+      renderAll();
+      el.runBtn.disabled = false;
+      el.runBtn.textContent = "Run optimisation";
+      el.explanation.textContent = "Before optimisation: this shows today's simulated home consumption, solar generation, grid imports, and price exposure before VoltSplit schedules the battery or EV.";
+    }
+
+    function setAsset(type) {
+      if (type === "battery") {
+        state.home = { ...HOME, assetType: "battery", evKWh: 0, assetCost: 9000, startSocPct: 35 };
+      } else {
+        state.home = { ...HOME, assetType: "both", assetCost: 9000, startSocPct: 30 };
+      }
+      el.batteryOnlyBtn.classList.toggle("active", type === "battery");
+      el.bothBtn.classList.toggle("active", type === "both");
+      if (state.optimised) runAll();
+      else loadBaseline();
+    }
+
+    function rebalanceSplit(changedKey) {
+      if (state.adjusting) return;
+      state.adjusting = true;
+      const keys = ["homeowner", "investor", "voltsplit"];
+      state.split[changedKey] = Number(el[`${changedKey}Pct`].value);
+      const otherKeys = keys.filter((key) => key !== changedKey);
+      const remaining = 100 - state.split[changedKey];
+      const otherTotal = otherKeys.reduce((sum, key) => sum + state.split[key], 0);
+      otherKeys.forEach((key, index) => {
+        state.split[key] = index === otherKeys.length - 1
+          ? remaining - state.split[otherKeys[0]]
+          : Math.round(remaining * (state.split[key] / otherTotal));
+      });
+      state.split.homeowner = Math.max(0, state.split.homeowner);
+      state.split.investor = Math.max(0, state.split.investor);
+      state.split.voltsplit = 100 - state.split.homeowner - state.split.investor;
+      state.adjusting = false;
+
+      if (state.ledger) {
+        state.ledger = scaledLedger(typeof VE.buildLedger === "function" ? VE.buildLedger(state.actions, state.forecast, state.home) : state.ledger);
+        recomputeFinancingAndScenarios();
+        renderAll();
+      }
+    }
+
+    function updateRepayment() {
+      state.repaymentPct = Number(el.repaymentPct.value) / 100;
+      if (state.ledger) {
+        recomputeFinancingAndScenarios();
+        renderAll();
+      }
+    }
+
+    el.runBtn.addEventListener("click", runAll);
+    el.batteryOnlyBtn.addEventListener("click", () => setAsset("battery"));
+    el.bothBtn.addEventListener("click", () => setAsset("both"));
+    el.homeownerPct.addEventListener("input", () => rebalanceSplit("homeowner"));
+    el.investorPct.addEventListener("input", () => rebalanceSplit("investor"));
+    el.voltsplitPct.addEventListener("input", () => rebalanceSplit("voltsplit"));
+    el.repaymentPct.addEventListener("input", updateRepayment);
+    el.evContribution.addEventListener("change", updateRepayment);
+
+    loadBaseline();
+  </script>
+</body>
+</html>

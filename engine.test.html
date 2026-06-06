@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VoltSplit Engine Test</title>
+  <style>
+    body { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin: 24px; background: #f7f7f7; color: #111; }
+    h1 { font-family: system-ui, sans-serif; font-size: 1.25rem; }
+    pre { background: #fff; border: 1px solid #ddd; border-radius: 6px; padding: 12px; overflow: auto; font-size: 12px; line-height: 1.4; }
+    section { margin-bottom: 20px; }
+    .ok { color: #0a7a3b; font-family: system-ui, sans-serif; }
+  </style>
+</head>
+<body>
+  <h1>VoltSplit Engine Test</h1>
+  <p class="ok" id="status">Running…</p>
+
+  <section>
+    <h2>Sample home</h2>
+    <pre id="home"></pre>
+  </section>
+
+  <section>
+    <h2>simulateDay() — 48 steps</h2>
+    <pre id="forecast"></pre>
+  </section>
+
+  <section>
+    <h2>optimise(forecast, home) — actions</h2>
+    <pre id="actions"></pre>
+  </section>
+
+  <section>
+    <h2>buildLedger(actions, forecast, home) — ledger</h2>
+    <pre id="ledger"></pre>
+  </section>
+
+  <section>
+    <h2>computeFinancing — intensity sweep (0 / 0.5 / 1)</h2>
+    <pre id="intensitySweep"></pre>
+  </section>
+
+  <section>
+    <h2>computeFinancing — same with evContribution=true</h2>
+    <pre id="evBoostSweep"></pre>
+  </section>
+
+  <section>
+    <h2>projectScenarios() — intensity + EV trade-offs</h2>
+    <pre id="scenarios"></pre>
+  </section>
+
+  <script src="engine.js"></script>
+  <script>
+    const home = {
+      assetType: "both",
+      batteryKWh: 13.5,
+      evKWh: 60,
+      chargerKW: 7,
+      minReservePct: 20,
+      evRequiredPctBy: 80,
+      evDeadline: "07:30",
+      startSocPct: 30,
+      assetCost: 9000,
+    };
+
+    const {
+      simulateDay,
+      optimise,
+      buildLedger,
+      computeFinancing,
+      projectScenarios,
+    } = window.VoltSplitEngine;
+    const forecast = simulateDay();
+    const actions = optimise(forecast, home);
+    const ledger = buildLedger(actions, forecast, home);
+
+    const evDailyV2GRevenue = actions.reduce((sum, action, i) => {
+      if (action.asset !== "ev" || action.kind !== "discharge") return sum;
+      const step = forecast[i];
+      const price = Number.isFinite(step.sellPrice) ? step.sellPrice : step.price;
+      return sum + action.kw * 0.5 * price / 100;
+    }, 0);
+
+    const baseParams = {
+      principal: home.assetCost,
+      dailyGrossValue: ledger.grossValue,
+      evDailyV2GRevenue,
+      assetType: home.assetType,
+    };
+
+    function financingSummary(result) {
+      return {
+        amountOwingNow: result.amountOwingNow,
+        targetYears: result.targetYears,
+        intensity: result.intensity,
+        payoff: result.payoff,
+        repaymentShareOfRevenue: result.repaymentShareOfRevenue,
+        evBoost: result.evBoost,
+        schedulePreview: {
+          first3: result.schedule.slice(0, 3),
+          last2: result.schedule.slice(-2),
+        },
+        totals: result.totals,
+        postPayoff: result.postPayoff,
+      };
+    }
+
+    const intensityLevels = [0, 0.5, 1];
+    const intensitySweep = intensityLevels.map((intensity) =>
+      financingSummary(computeFinancing({ ...baseParams, intensity }))
+    );
+    const evBoostSweep = intensityLevels.map((intensity) =>
+      financingSummary(computeFinancing({ ...baseParams, intensity, evContribution: true }))
+    );
+    const scenarios = projectScenarios(baseParams);
+
+    const allPayoffYears = [
+      ...intensitySweep.map((r) => r.payoff.years),
+      ...evBoostSweep.map((r) => r.payoff.years),
+    ];
+    const withinBand = allPayoffYears.every((years) => years >= 3 && years <= 7);
+    const evReducesPayoff = intensityLevels.every((intensity, i) =>
+      evBoostSweep[i].payoff.years <= intensitySweep[i].payoff.years
+    );
+    const evSavesYears = evBoostSweep.every((r) => r.evBoost.yearsSaved > 0);
+
+    document.getElementById("home").textContent = JSON.stringify(home, null, 2);
+    document.getElementById("forecast").textContent = JSON.stringify(forecast, null, 2);
+    document.getElementById("actions").textContent = JSON.stringify(actions, null, 2);
+    document.getElementById("ledger").textContent = JSON.stringify(ledger, null, 2);
+    document.getElementById("intensitySweep").textContent = JSON.stringify(intensitySweep, null, 2);
+    document.getElementById("evBoostSweep").textContent = JSON.stringify(evBoostSweep, null, 2);
+    document.getElementById("scenarios").textContent = JSON.stringify(scenarios, null, 2);
+
+    const chargeCount = actions.filter((a) => a.kind === "charge").length;
+    const dischargeCount = actions.filter((a) => a.kind === "discharge").length;
+    const midPayoff = intensitySweep[1].payoff.formatted;
+    document.getElementById("status").textContent =
+      `OK — forecast: ${forecast.length} steps, charges: ${chargeCount}, discharges: ${dischargeCount}, grossValue: $${ledger.grossValue}, payoff@0.5: ${midPayoff}, band 3–7y: ${withinBand}, EV accelerates: ${evReducesPayoff && evSavesYears}`;
+  </script>
+</body>
+</html>
