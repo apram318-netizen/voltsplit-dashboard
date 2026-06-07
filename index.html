@@ -1322,8 +1322,26 @@
 
     function renderAfterOwnIt(financing, ledger) {
       const postPayoff = financing?.postPayoff;
-      el.afterOwnPanel.hidden = !state.optimised || !postPayoff;
-      if (!state.optimised || !postPayoff) return;
+      el.afterOwnPanel.hidden = !postPayoff;
+      if (!postPayoff) return;
+
+      if (!state.optimised) {
+        el.afterOwnHeadline.textContent = "Run optimisation to see today's owner earnings after repayment.";
+        el.lifetimeAfterPayoff.textContent = money(0);
+        el.remainingLifeText.textContent = "This will update from the same day's consumption, solar generation, and dispatch.";
+        const basisRows = [
+          ["Home consumed", kwh(ledger?.totalConsumedKWh)],
+          ["Solar generated", kwh(ledger?.totalGeneratedKWh)],
+          ["Grid dependence", pct(ledger?.gridDependencePct)]
+        ];
+        el.upliftLevers.innerHTML = basisRows.map(([label, value]) => `
+          <button class="lever-row" type="button">
+            <span>${label}</span>
+            <span>${value}</span>
+          </button>
+        `).join("");
+        return;
+      }
 
       const payoff = financing?.payoff?.formatted || "the payoff date";
       const todayOwnerEarning = safe(ledger?.grossValue, postPayoff.dailyEarning);
